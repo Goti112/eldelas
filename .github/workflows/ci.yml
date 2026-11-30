@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: rodalies
+          POSTGRES_PASSWORD: rodalies
+          POSTGRES_DB: rodalies
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U rodalies"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://rodalies:rodalies@localhost:54329/rodalies
+    steps:
+      - uses: actions/checkout@v5
+      - uses: jdx/mise-action@v3
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
