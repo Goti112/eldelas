@@ -27,6 +27,10 @@ docker compose up -d db
 pnpm check   # lint + typecheck + tests
 ```
 
+## Operations
+
+How the pipeline runs, retention and the runbook: [docs/operations.md](docs/operations.md).
+
 ## Data
 
 Realtime and schedule data: **Renfe Operadora**, published under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (`gtfsrt.renfe.com`, `data.renfe.com`).
