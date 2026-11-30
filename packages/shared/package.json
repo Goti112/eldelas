@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./gtfs-static": "./src/gtfs/static.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
@@ -12,7 +13,12 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "@types/yauzl": "^3.4.0",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "csv-parse": "^7.0.3",
+    "yauzl": "^3.4.0"
   }
 }
