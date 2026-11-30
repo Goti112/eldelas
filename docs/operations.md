@@ -45,9 +45,11 @@ Only names are listed here; values live in each platform's secret store.
 
 ## Runbook
 
-- **Health:** `curl https://eldelas-collector.<account>.workers.dev/health` → `200 {"lastOkAgeS": n}`. `503` means no successful run in the last 5 minutes. At night (no trains) the collector records `stale` runs, so `503` between roughly 01:00 and 05:00 is expected.
+- **Health:** `curl https://mrahomlmtygacbhlelhc.supabase.co/functions/v1/health` → `200 {"lastOkAgeS": n}`. `503` means no successful run in the last 5 minutes. At night (no trains) the collector records `stale` runs, so `503` between roughly 01:00 and 05:00 is expected.
+- **Cron history:** `select status, return_message, start_time from cron.job_run_details order by runid desc limit 20;`
+- **Pause / resume the collector:** `select cron.alter_job((select jobid from cron.job where jobname = 'eldelas-collector'), active := false);` (`true` to resume).
 - **Last runs:** `select started_at, outcome, trips, changes, error from collector_runs order by id desc limit 20;`
-- **Redeploy the collector:** `pnpm --filter @eldelas/collector deploy`.
+- **Change the collector logic:** add a Drizzle migration that replaces `collector.process_response`; the nightly workflow applies it.
 - **Run the nightly job by hand:** `gh workflow run nightly`, or locally `DATABASE_URL=… pnpm --filter @eldelas/jobs start nightly`.
 - **Recompute one day's summary:** `DATABASE_URL=… pnpm --filter @eldelas/jobs start summarize --date YYYY-MM-DD`.
 - **Apply migrations:** `DATABASE_URL=… pnpm --filter @eldelas/db migrate` (also done by every nightly run).

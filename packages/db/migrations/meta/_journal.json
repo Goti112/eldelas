@@ -22,6 +22,13 @@
       "when": 1796050436215,
       "tag": "0002_collector_function",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796050605600,
+      "tag": "0003_health_read_access",
+      "breakpoints": true
     }
   ]
 }
