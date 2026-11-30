@@ -8,6 +8,20 @@
       "when": 1795998734002,
       "tag": "0000_slippery_spacker_dave",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796050435862,
+      "tag": "0001_yummy_sphinx",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796050436215,
+      "tag": "0002_collector_function",
+      "breakpoints": true
     }
   ]
 }

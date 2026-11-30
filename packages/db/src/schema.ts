@@ -12,6 +12,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
@@ -133,6 +134,12 @@ export const collectorRuns = pgTable(
     trips: integer('trips').notNull(),
     changes: integer('changes').notNull(),
     error: text('error'),
+    responseId: bigint('response_id', { mode: 'number' }),
   },
-  (t) => [check('collector_runs_outcome_check', sql`${t.outcome} in ('ok', 'stale', 'error')`)],
+  (t) => [
+    check('collector_runs_outcome_check', sql`${t.outcome} in ('ok', 'stale', 'error')`),
+    uniqueIndex('collector_runs_response_id_idx')
+      .on(t.responseId)
+      .where(sql`${t.responseId} is not null`),
+  ],
 );

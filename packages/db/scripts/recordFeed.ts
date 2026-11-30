@@ -1,5 +1,5 @@
 import { writeFile } from 'node:fs/promises';
-import { isRodalies } from '../src/gtfs/ids.ts';
+const isRodalies = (tripId: string) => tripId.trim().startsWith('51');
 
 const FEED_URL = 'https://gtfsrt.renfe.com/trip_updates.json';
 const OUT = new URL('../test/fixtures/trip_updates.sample.json', import.meta.url);

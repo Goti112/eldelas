@@ -1,0 +1,2 @@
+ALTER TABLE "collector_runs" ADD COLUMN "response_id" bigint;--> statement-breakpoint
+CREATE UNIQUE INDEX "collector_runs_response_id_idx" ON "collector_runs" USING btree ("response_id") WHERE "collector_runs"."response_id" is not null;
