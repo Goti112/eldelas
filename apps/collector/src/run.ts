@@ -12,8 +12,8 @@ import {
   inferChanges,
   parseTripId,
   parseTripUpdates,
+  localDate,
   serviceInstant,
-  TIME_ZONE,
   type Arrival,
   type RtTrip,
   type TripStatus,
@@ -76,12 +76,7 @@ async function loadSchedule(db: Db, tripIds: string[]): Promise<Map<string, Sche
 }
 
 function localServiceDate(now: Date): string {
-  return Temporal.Instant.fromEpochMilliseconds(
-    now.getTime() - SERVICE_DAY_ROLLOVER_HOURS * 3_600_000,
-  )
-    .toZonedDateTimeISO(TIME_ZONE)
-    .toPlainDate()
-    .toString();
+  return localDate(new Date(now.getTime() - SERVICE_DAY_ROLLOVER_HOURS * 3_600_000));
 }
 
 async function serviceDateFor(

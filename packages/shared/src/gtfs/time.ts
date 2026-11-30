@@ -16,3 +16,11 @@ export function serviceInstant(serviceDate: string, seconds: number): Date {
     .add({ seconds });
   return new Date(instant.epochMilliseconds);
 }
+
+export function localDate(instant: Date, offsetDays = 0): string {
+  return Temporal.Instant.fromEpochMilliseconds(instant.getTime())
+    .toZonedDateTimeISO(TIME_ZONE)
+    .toPlainDate()
+    .add({ days: offsetDays })
+    .toString();
+}

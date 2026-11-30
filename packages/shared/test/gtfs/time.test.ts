@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { parseGtfsTime, serviceInstant } from '../../src/gtfs/time.ts';
+import { localDate, parseGtfsTime, serviceInstant } from '../../src/gtfs/time.ts';
 
 describe('parseGtfsTime', () => {
   test('accepts times past 24:00', () => {
@@ -24,5 +24,15 @@ describe('serviceInstant', () => {
 
   test('handles times past midnight of the service day', () => {
     expect(serviceInstant('2026-11-30', 25 * 3600).toISOString()).toBe('2026-12-01T00:00:00.000Z');
+  });
+});
+
+describe('localDate', () => {
+  test('returns the Madrid calendar date of an instant', () => {
+    expect(localDate(new Date('2026-11-30T23:30:00Z'))).toBe('2026-12-01');
+  });
+
+  test('can shift by whole days', () => {
+    expect(localDate(new Date('2026-11-30T10:00:00Z'), -1)).toBe('2026-11-29');
   });
 });
