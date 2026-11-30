@@ -8,14 +8,14 @@
 
 ## Architecture (planned)
 
-| Part              | Stack                                               | Hosting                             |
-| ----------------- | --------------------------------------------------- | ----------------------------------- |
-| `apps/collector`  | Cloudflare Worker, cron every minute                | Cloudflare Workers (free)           |
-| `apps/jobs`       | Node CLI: schedule import, daily summary, retention | GitHub Actions (nightly)            |
-| `apps/api`        | Node.js + Fastify, OpenAPI                          | Vercel                              |
-| `apps/web`        | Next.js PWA (Spanish UI)                            | Vercel                              |
-| `packages/db`     | PostgreSQL + Drizzle ORM                            | Supabase (used as plain PostgreSQL) |
-| `packages/shared` | GTFS parsing, delay inference, statistics           | —                                   |
+| Part              | Stack                                                                  | Hosting                  |
+| ----------------- | ---------------------------------------------------------------------- | ------------------------ |
+| Collector         | SQL function run every 30 s by `pg_cron` + `pg_net`                    | Supabase (free)          |
+| `apps/jobs`       | Node CLI: schedule import, daily summary, retention                    | GitHub Actions (nightly) |
+| `apps/api`        | Node.js + Fastify, OpenAPI                                             | Vercel                   |
+| `apps/web`        | Next.js PWA (Spanish UI)                                               | Vercel                   |
+| `packages/db`     | PostgreSQL schema, migrations and the collector function (Drizzle ORM) | Supabase                 |
+| `packages/shared` | GTFS ids and time handling                                             | —                        |
 
 ## Development
 

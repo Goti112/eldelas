@@ -4,12 +4,19 @@ How the data pipeline runs in production, what it costs (nothing) and how to fix
 
 ## Components
 
-| Component           | Where                                                 | Schedule                        | What it does                                                                                                         |
-| ------------------- | ----------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `apps/collector`    | Cloudflare Workers (free), worker `eldelas-collector` | Every minute (cron `* * * * *`) | Reads Renfe's GTFS-Realtime trip updates, keeps Rodalies (`51…`) trips, infers the delay at each stop and stores it. |
-| `apps/jobs nightly` | GitHub Actions, workflow `Nightly`                    | 03:30 UTC daily                 | Applies migrations, imports the static schedule (next ~30 days), summarizes yesterday per train, prunes old detail.  |
-| PostgreSQL          | Supabase (free), used as plain PostgreSQL             | —                               | All data. Never paused, because the collector writes every minute.                                                   |
-| Uptime monitor      | UptimeRobot (free)                                    | Every 5 min                     | Alerts by email when `GET /health` on the collector is not `200`.                                                    |
+| Component           | Where                                                                                 | Schedule        | What it does                                                                                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Collector           | Inside Supabase PostgreSQL: `pg_cron` job `eldelas-collector` → `eldelas_cron.tick()` | Every 30 s      | `pg_net` fetches Renfe's GTFS-Realtime trip updates; `collector.process_response()` keeps Rodalies (`51…`) trips, infers the delay at each stop and stores it. |
+| Health check        | Supabase Edge Function `health`                                                       | On request      | `200 {"lastOkAgeS": n}` if the last successful collector run is under 5 min old, `503` otherwise.                                                              |
+| `apps/jobs nightly` | GitHub Actions, workflow `Nightly`                                                    | 03:30 UTC daily | Applies migrations, imports the static schedule (next ~30 days), summarizes yesterday per train, prunes old detail.                                            |
+| PostgreSQL          | Supabase (free), used as plain PostgreSQL                                             | —               | All data. Never paused, because the collector writes every minute.                                                                                             |
+| Uptime monitor      | UptimeRobot (free)                                                                    | Every 5 min     | Alerts by email when the health check is not `200`.                                                                                                            |
+
+### Why the collector runs inside PostgreSQL
+
+The first version was a Cloudflare Worker. In production it used 30–116 ms of CPU per run (TLS + SCRAM authentication to PostgreSQL on every run, JSON validation, query building) against the free plan's 10 ms limit, so every run after the first was killed. Running the same logic as a SQL function next to the data has no such limit, costs nothing and doubles the resolution to 30 s.
+
+Each tick first processes the responses `pg_net` stored since the previous tick (`net._http_response`), then requests the feed again. Every processed response id is recorded in `collector_runs.response_id` (unique), so a response is never processed twice, and an advisory lock serializes overlapping ticks.
 
 ## How delays are inferred
 
@@ -38,10 +45,11 @@ Sized for Supabase's 500 MB free database.
 
 Only names are listed here; values live in each platform's secret store.
 
-| Name           | Where                            | Value                                           |
-| -------------- | -------------------------------- | ----------------------------------------------- |
-| `DATABASE_URL` | Cloudflare worker secret         | Supabase **transaction pooler** URL (port 6543) |
-| `DATABASE_URL` | GitHub Actions repository secret | Same URL                                        |
+| Name           | Where                            | Value                                                                                               |
+| -------------- | -------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL` | GitHub Actions repository secret | Supabase **transaction pooler** URL (port 6543) for the `eldelas_app` role, which owns every table. |
+
+The Supabase-only wiring (extensions, `eldelas_cron.tick()`, cron jobs) lives in [`supabase/collector-cron.sql`](../supabase/collector-cron.sql) and is applied once as the `postgres` role (SQL editor). Everything else is in the Drizzle migrations.
 
 ## Runbook
 
