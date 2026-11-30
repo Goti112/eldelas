@@ -1,7 +1,13 @@
-import { routes, scheduledStopTimes, scheduledTrips, stations, type Db } from '@eldelas/db';
+import {
+  excludedColumns,
+  routes,
+  scheduledStopTimes,
+  scheduledTrips,
+  stations,
+  type Db,
+} from '@eldelas/db';
 import { isRodalies, parseGtfsTime, parseTripId } from '@eldelas/shared';
 import { readGtfsZip } from '@eldelas/shared/gtfs-static';
-import { getTableColumns, sql, type SQL } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 
 export interface ImportResult {
@@ -17,20 +23,6 @@ function gtfsDate(yyyymmdd: string): string {
     throw new Error(`Unrecognised GTFS date: "${yyyymmdd}"`);
   }
   return `${yyyymmdd.slice(0, 4)}-${yyyymmdd.slice(4, 6)}-${yyyymmdd.slice(6, 8)}`;
-}
-
-function excluded<T extends PgTable>(
-  table: T,
-  keys: (keyof T['$inferInsert'] & string)[],
-): Record<string, SQL> {
-  const columns = getTableColumns(table);
-  return Object.fromEntries(
-    keys.map((key) => {
-      const column = columns[key];
-      if (!column) throw new Error(`Unknown column ${key}`);
-      return [key, sql.raw(`excluded."${column.name}"`)];
-    }),
-  );
 }
 
 class BatchWriter<T> {
@@ -67,7 +59,7 @@ async function upsert<T extends PgTable>(
   await db
     .insert(table)
     .values(rows)
-    .onConflictDoUpdate({ target, set: excluded(table, updateColumns) });
+    .onConflictDoUpdate({ target, set: excludedColumns(table, updateColumns) });
 }
 
 export async function importSchedule(db: Db, zipPath: string): Promise<ImportResult> {

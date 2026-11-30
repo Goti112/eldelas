@@ -1,0 +1,10 @@
+name = "eldelas-collector"
+main = "src/worker.ts"
+compatibility_date = "2026-11-28"
+compatibility_flags = ["nodejs_compat"]
+
+[triggers]
+crons = ["* * * * *"]
+
+[observability]
+enabled = true
