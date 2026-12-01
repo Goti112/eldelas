@@ -36,6 +36,13 @@
       "when": 1796051214904,
       "tag": "0004_review_fixes",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796151892449,
+      "tag": "0005_api_read_role",
+      "breakpoints": true
     }
   ]
 }
