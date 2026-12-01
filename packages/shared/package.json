@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./gtfs-static": "./src/gtfs/static.ts"
+    "./gtfs-static": "./src/gtfs/static.ts",
+    "./stats": "./src/stats.ts",
+    "./api": "./src/api.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
@@ -19,6 +21,7 @@
   },
   "dependencies": {
     "csv-parse": "^7.0.3",
-    "yauzl": "^3.4.0"
+    "yauzl": "^3.4.0",
+    "zod": "^4.6.7"
   }
 }
