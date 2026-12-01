@@ -3,11 +3,12 @@ import {
   rtObservations,
   scheduledTrips,
   stopArrivals,
+  tripState,
   type Db,
 } from '@eldelas/db';
 import { withTestDb } from '@eldelas/db/test-helpers';
 import { expect, test } from 'vitest';
-import { summarizeDay } from '../src/summarize.ts';
+import { closeDay, summarizeDay } from '../src/summarize.ts';
 
 const DAY = '2026-11-30';
 
@@ -99,5 +100,26 @@ test('includes unscheduled trains that have arrivals', async () => {
       status: 'ran',
       finalDelayS: 0,
     });
+  });
+});
+
+test('night close-out finalizes idle trains before summarizing', async () => {
+  await withTestDb(async (db) => {
+    await db.insert(scheduledTrips).values({
+      tripId: '5133L28374R2S',
+      serviceDate: DAY,
+      trainNumber: '28374',
+      line: 'R2S',
+      routeId: 'r',
+    });
+    await db.insert(tripState).values({
+      tripId: '5133L28374R2S',
+      nextStopId: 'S9',
+      delayS: 240,
+      status: 'SCHEDULED',
+      lastSeen: new Date('2026-11-30T23:40:00Z'),
+    });
+    await closeDay(db, DAY, new Date('2026-12-01T03:30:00Z'));
+    expect((await summaryRows(db))[0]).toMatchObject({ status: 'ran', finalDelayS: 240 });
   });
 });

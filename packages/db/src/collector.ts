@@ -28,3 +28,22 @@ export async function processResponse(db: Db, response: FeedResponse): Promise<C
   if (!row) throw new Error('collector.process_response returned no row');
   return row.result;
 }
+
+export async function finalizeIdle(db: Db, now: Date, idleSeconds: number): Promise<number> {
+  const [row] = await db.execute<{ finished: number }>(sql`
+    select collector.finalize_idle(${now.toISOString()}::timestamptz, ${idleSeconds}::integer) as finished`);
+  return row?.finished ?? 0;
+}
+
+export interface HealthResult {
+  healthy: boolean;
+  lastOkAgeS: number | null;
+  lastRunAgeS: number | null;
+}
+
+export async function healthCheck(db: Db, now: Date): Promise<HealthResult> {
+  const [row] = await db.execute<{ result: HealthResult }>(sql`
+    select collector.health(${now.toISOString()}::timestamptz) as result`);
+  if (!row) throw new Error('collector.health returned no row');
+  return row.result;
+}

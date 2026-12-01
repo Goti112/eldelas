@@ -7,8 +7,8 @@ How the data pipeline runs in production, what it costs (nothing) and how to fix
 | Component           | Where                                                                                 | Schedule        | What it does                                                                                                                                                   |
 | ------------------- | ------------------------------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Collector           | Inside Supabase PostgreSQL: `pg_cron` job `eldelas-collector` → `eldelas_cron.tick()` | Every 30 s      | `pg_net` fetches Renfe's GTFS-Realtime trip updates; `collector.process_response()` keeps Rodalies (`51…`) trips, infers the delay at each stop and stores it. |
-| Health check        | Supabase Edge Function `health`                                                       | On request      | `200 {"lastOkAgeS": n}` if the last successful collector run is under 5 min old, `503` otherwise.                                                              |
-| `apps/jobs nightly` | GitHub Actions, workflow `Nightly`                                                    | 03:30 UTC daily | Applies migrations, imports the static schedule (next ~30 days), summarizes yesterday per train, prunes old detail.                                            |
+| Health check        | Supabase Edge Function `health`                                                       | On request      | `200 {"lastOkAgeS", "lastRunAgeS"}` if the collector ran in the last 5 min and either succeeded or found no trains (night); `503` otherwise.                   |
+| `apps/jobs nightly` | GitHub Actions, workflow `Nightly`                                                    | 03:30 UTC daily | Applies migrations, imports the static schedule (next ~30 days), closes trains idle for 30 min, summarizes yesterday per train, prunes old detail.             |
 | PostgreSQL          | Supabase (free), used as plain PostgreSQL                                             | —               | All data. Never paused, because the collector writes every minute.                                                                                             |
 | Uptime monitor      | UptimeRobot (free)                                                                    | Every 5 min     | Alerts by email when the health check is not `200`.                                                                                                            |
 
@@ -36,7 +36,7 @@ Sized for Supabase's 500 MB free database.
 | Table                                                          | Kept for                         |
 | -------------------------------------------------------------- | -------------------------------- |
 | `scheduled_trips`, `scheduled_stop_times`                      | Future days + 3 days in the past |
-| `rt_observations` (raw changes)                                | 14 days                          |
+| `rt_observations` (raw changes)                                | 7 days                           |
 | `stop_arrivals` (per stop)                                     | 30 days                          |
 | `collector_runs`                                               | 30 days                          |
 | `daily_train_summary` (per train and day, delay at every stop) | Forever                          |
@@ -53,7 +53,7 @@ The Supabase-only wiring (extensions, `eldelas_cron.tick()`, cron jobs) lives in
 
 ## Runbook
 
-- **Health:** `curl https://mrahomlmtygacbhlelhc.supabase.co/functions/v1/health` → `200 {"lastOkAgeS": n}`. `503` means no successful run in the last 5 minutes. At night (no trains) the collector records `stale` runs, so `503` between roughly 01:00 and 05:00 is expected.
+- **Health:** `curl https://mrahomlmtygacbhlelhc.supabase.co/functions/v1/health` → `200 {"lastOkAgeS": n, "lastRunAgeS": n}`. `503` means the collector has not run in the last 5 minutes, or it is running but failing. At night the feed has no trains and the collector records empty `stale` runs; that counts as healthy. It reads through `collector.health()`, because `collector_runs` is not readable directly.
 - **Cron history:** `select status, return_message, start_time from cron.job_run_details order by runid desc limit 20;`
 - **Pause / resume the collector:** `select cron.alter_job((select jobid from cron.job where jobname = 'eldelas-collector'), active := false);` (`true` to resume).
 - **Last runs:** `select started_at, outcome, trips, changes, error from collector_runs order by id desc limit 20;`

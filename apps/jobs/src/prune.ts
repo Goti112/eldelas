@@ -4,7 +4,7 @@ import { lt } from 'drizzle-orm';
 
 export const RETENTION = {
   scheduleDays: 3,
-  observationDays: 14,
+  observationDays: 7,
   arrivalDays: 30,
   collectorRunDays: 30,
 };

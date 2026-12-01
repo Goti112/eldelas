@@ -87,7 +87,7 @@ test('prune keeps daily_train_summary and removes old detail', async () => {
 test('retention windows match the free-tier budget', () => {
   expect(RETENTION).toEqual({
     scheduleDays: 3,
-    observationDays: 14,
+    observationDays: 7,
     arrivalDays: 30,
     collectorRunDays: 30,
   });

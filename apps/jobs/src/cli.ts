@@ -9,7 +9,7 @@ import { createDb, type Db } from '@eldelas/db';
 import { localDate } from '@eldelas/shared';
 import { importSchedule } from './importSchedule.ts';
 import { prune } from './prune.ts';
-import { summarizeDay } from './summarize.ts';
+import { closeDay, summarizeDay } from './summarize.ts';
 
 const SCHEDULE_URL = 'https://ssl.renfe.com/ftransit/Fichero_CER_FOMENTO/fomento_transit.zip';
 
@@ -69,11 +69,14 @@ async function main(): Promise<void> {
       case 'prune':
         await runPrune(db);
         break;
-      case 'nightly':
+      case 'nightly': {
         await runImportSchedule(db, values.file);
-        await runSummarize(db, localDate(new Date(), -1));
+        const yesterday = localDate(new Date(), -1);
+        const { finalized, trains } = await closeDay(db, yesterday, new Date());
+        console.log(`close-day: finalized ${finalized} idle trains, summarized ${trains} for ${yesterday}`);
         await runPrune(db);
         break;
+      }
       default:
         throw new Error(
           `Unknown command "${command ?? ''}". Available: import-schedule, summarize, prune, nightly`,

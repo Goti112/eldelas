@@ -1,4 +1,4 @@
-import type { Db } from '@eldelas/db';
+import { finalizeIdle, type Db } from '@eldelas/db';
 import { sql } from 'drizzle-orm';
 
 export async function summarizeDay(db: Db, serviceDate: string): Promise<{ trains: number }> {
@@ -46,4 +46,16 @@ export async function summarizeDay(db: Db, serviceDate: string): Promise<{ train
       delays = excluded.delays
     returning train_number`);
   return { trains: rows.length };
+}
+
+export const NIGHT_IDLE_SECONDS = 1800;
+
+export async function closeDay(
+  db: Db,
+  serviceDate: string,
+  now: Date,
+): Promise<{ finalized: number; trains: number }> {
+  const finalized = await finalizeIdle(db, now, NIGHT_IDLE_SECONDS);
+  const { trains } = await summarizeDay(db, serviceDate);
+  return { finalized, trains };
 }

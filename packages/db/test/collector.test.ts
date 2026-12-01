@@ -1,8 +1,10 @@
 import { readFile } from 'node:fs/promises';
-import { asc, desc } from 'drizzle-orm';
+import { asc, desc, sql } from 'drizzle-orm';
 import { describe, expect, test } from 'vitest';
 import {
   collectorRuns,
+  finalizeIdle,
+  healthCheck,
   processResponse,
   rtObservations,
   scheduledStopTimes,
@@ -318,6 +320,114 @@ describe('collector.process_response', () => {
       );
       const [row] = await db.select().from(stopArrivals);
       expect(row?.scheduledArrival?.toISOString()).toBe('2027-03-28T02:00:00.000Z');
+    });
+  });
+
+  test('non-numeric or out-of-range delay is treated as unknown', async () => {
+    await withTestDb(async (db) => {
+      const body = JSON.stringify({
+        header: { timestamp: '1000' },
+        entity: [
+          { tripUpdate: { trip: { tripId: TRIP }, stopTimeUpdate: [{ stopId: 'S1' }], delay: 'abc' } },
+          {
+            tripUpdate: {
+              trip: { tripId: '5133L11111R1' },
+              stopTimeUpdate: [{ stopId: 'X', arrival: { delay: 99999999999 } }],
+            },
+          },
+        ],
+      });
+      expect(await ok(db, body, at(0))).toEqual({ outcome: 'ok', trips: 2, changes: 2 });
+      const delays = (await db.select().from(tripState)).map((t) => t.delayS);
+      expect(delays).toEqual([null, null]);
+    });
+  });
+
+  test('older feed timestamp is stale', async () => {
+    await withTestDb(async (db) => {
+      await ok(db, feed(1002, [{ tripId: TRIP, stopId: 'S2', delay: 0 }]), at(0));
+      const older = await ok(db, feed(990, [{ tripId: TRIP, stopId: 'S1', delay: 0 }]), at(30));
+      expect(older.outcome).toBe('stale');
+      expect((await db.select().from(tripState))[0]?.nextStopId).toBe('S2');
+    });
+  });
+
+  test('trip reappearing after finalization starts fresh', async () => {
+    await withTestDb(async (db) => {
+      await seedSchedule(db);
+      await seedState(db, { lastSeen: at(-200) });
+      await ok(db, feed(1000, [{ tripId: '5133L11111R1', stopId: 'X', delay: 0 }]), at(0));
+      const back = await ok(db, feed(1030, [{ tripId: TRIP, stopId: 'S4', delay: 300 }]), at(30));
+      expect(back.outcome).toBe('ok');
+      expect(await arrivals(db)).toEqual([{ stopId: 'S2', delayS: 120, source: 'observed' }]);
+      expect((await db.select().from(tripState)).find((t) => t.tripId === TRIP)?.nextStopId).toBe('S4');
+    });
+  });
+});
+
+describe('collector.finalize_idle', () => {
+  test('closes trains idle longer than the threshold with their last stop', async () => {
+    await withTestDb(async (db) => {
+      await seedSchedule(db);
+      await seedState(db, { lastSeen: at(-1900) });
+      await seedState(db, {
+        tripId: '5133L25831R1',
+        status: 'CANCELED',
+        nextStopId: null,
+        delayS: null,
+        lastSeen: at(-1900),
+      });
+      await seedState(db, { tripId: '5133L11111R1', lastSeen: at(-60) });
+      expect(await finalizeIdle(db, at(0), 1800)).toBe(2);
+      expect(await db.select().from(stopArrivals)).toMatchObject([
+        { tripId: TRIP, stopId: 'S2', delayS: 120, source: 'observed', stopSequence: 2 },
+      ]);
+      expect((await db.select().from(tripState)).map((t) => t.tripId)).toEqual(['5133L11111R1']);
+    });
+  });
+});
+
+describe('collector.health', () => {
+  test('is healthy right after an ok run', async () => {
+    await withTestDb(async (db) => {
+      await ok(db, feed(1000, [{ tripId: TRIP, stopId: 'S1', delay: 0 }]), at(0));
+      expect(await healthCheck(db, at(60))).toEqual({ healthy: true, lastOkAgeS: 60, lastRunAgeS: 60 });
+    });
+  });
+
+  test('stays healthy at night when the feed has no trains', async () => {
+    await withTestDb(async (db) => {
+      await ok(db, feed(1000, [{ tripId: TRIP, stopId: 'S1', delay: 0 }]), at(-7200));
+      const night = JSON.stringify({ header: { timestamp: '2000' } });
+      await ok(db, night, at(0));
+      expect((await healthCheck(db, at(30))).healthy).toBe(true);
+    });
+  });
+
+  test('is unhealthy when the latest runs are errors', async () => {
+    await withTestDb(async (db) => {
+      await ok(db, feed(1000, [{ tripId: TRIP, stopId: 'S1', delay: 0 }]), at(-600));
+      await processResponse(db, { status: 503, body: '', observedAt: at(0) });
+      expect((await healthCheck(db, at(30))).healthy).toBe(false);
+    });
+  });
+
+  test('is unhealthy when nothing ran recently', async () => {
+    await withTestDb(async (db) => {
+      await ok(db, feed(1000, [{ tripId: TRIP, stopId: 'S1', delay: 0 }]), at(0));
+      expect((await healthCheck(db, at(301))).healthy).toBe(false);
+    });
+  });
+});
+
+describe('security', () => {
+  test('all public tables have row level security enabled', async () => {
+    await withTestDb(async (db) => {
+      const rows = await db.execute<{ relname: string; relrowsecurity: boolean }>(sql`
+        select c.relname, c.relrowsecurity from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relkind = 'r'`);
+      expect(rows.filter((r) => !r.relrowsecurity).map((r) => r.relname)).toEqual([]);
     });
   });
 });
