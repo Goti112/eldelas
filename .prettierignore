@@ -1,3 +1,5 @@
 pnpm-lock.yaml
 **/migrations/**
 docs/superpowers/
+.next/
+next-env.d.ts
