@@ -1,5 +1,6 @@
--- Read-only role for apps/api. Created without login: the password is set out of band
--- in each environment (ALTER ROLE eldelas_api LOGIN PASSWORD '...'), never in a migration.
+-- Read-only role for apps/api. In production the migration user cannot create roles, so the
+-- role is created once by an admin beforehand (CREATE ROLE eldelas_api NOLOGIN) and this
+-- block skips it. The password is set out of band too, never in a migration.
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'eldelas_api') THEN

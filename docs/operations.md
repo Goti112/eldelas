@@ -73,3 +73,16 @@ _To be filled after the first 24 h in production._
 | `daily_train_summary` ran/canceled share | —     |
 | Worker CPU time (median / p99)           | —     |
 | Database size                            | —     |
+
+## API database role
+
+`apps/api` connects as `eldelas_api`, a read-only role: `SELECT` on the schedule, live and history tables, nothing on `collector_runs`, no writes. Migration `0005` grants it, but the migration user (`eldelas_app`) cannot create roles, so on a new database an admin runs this first, in the Supabase SQL editor:
+
+```sql
+create role eldelas_api nologin;
+grant usage on schema public to eldelas_api;
+-- later, to let the API in (keep the password out of the repo):
+alter role eldelas_api login password '<password>';
+```
+
+The API's `DATABASE_URL` is the transaction pooler string with user `eldelas_api.<project-ref>`.
