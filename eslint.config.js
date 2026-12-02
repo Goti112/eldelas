@@ -2,7 +2,19 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['supabase/functions/**', '**/dist/**', '**/.wrangler/**', '**/.next/**', '**/next-env.d.ts', '**/migrations/**', 'docs/**'] },
+  {
+    ignores: [
+      'supabase/functions/**',
+      '**/dist/**',
+      '**/.wrangler/**',
+      '**/.next/**',
+      'apps/api/api/**',
+      'apps/api/public/**',
+      '**/next-env.d.ts',
+      '**/migrations/**',
+      'docs/**',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

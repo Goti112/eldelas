@@ -3,3 +3,5 @@ pnpm-lock.yaml
 docs/superpowers/
 .next/
 next-env.d.ts
+apps/api/api/
+apps/api/public/

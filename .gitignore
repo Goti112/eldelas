@@ -8,3 +8,4 @@ dist/
 coverage/
 *.tsbuildinfo
 .dev.vars
+.vercel/
